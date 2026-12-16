@@ -1,0 +1,57 @@
+{
+  "name": "antigravity-local-browser",
+  "version": "1.0.0",
+  "description": "Zero-dependency Antigravity plugin & CDP MCP server to control local Microsoft Edge and Google Chrome with full built-in browser parity.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "local-browser": "./scripts/browser_cli.mjs",
+    "local-browser-mcp": "./src/mcp_server.mjs",
+    "local-browser-install": "./install.mjs"
+  },
+  "files": [
+    "plugin.json",
+    "mcp_config.json",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "install.mjs",
+    "install.cmd",
+    "install.sh",
+    "assets",
+    "rules",
+    "skills",
+    "src",
+    "scripts"
+  ],
+  "scripts": {
+    "test": "node --test tests/unit.test.mjs tests/cdp_client.test.mjs tests/e2e_edge.test.mjs tests/e2e_advanced.test.mjs",
+    "test:unit": "node --test tests/unit.test.mjs",
+    "test:e2e": "node --test tests/e2e_edge.test.mjs tests/e2e_advanced.test.mjs",
+    "install:plugin": "node install.mjs --verify",
+    "build:releases": "node scripts/build_packages.mjs",
+    "doctor": "node scripts/browser_cli.mjs doctor"
+  },
+  "author": "MrShatter66",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MrShatter66/antigravity-local-browser.git"
+  },
+  "homepage": "https://github.com/MrShatter66/antigravity-local-browser#readme",
+  "bugs": {
+    "url": "https://github.com/MrShatter66/antigravity-local-browser/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "mcp",
+    "edge",
+    "chrome",
+    "cdp",
+    "browser-automation",
+    "plugin",
+    "devtools"
+  ]
+}
