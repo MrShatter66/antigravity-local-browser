@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "cdp": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/mcp_server.mjs",
+        "--data-dir=${PLUGIN_DATA}"
+      ],
+      "tools": {
+        "browser_status": { "eager": true },
+        "browser_launch": { "eager": true },
+        "browser_tabs": { "eager": true },
+        "browser_navigate": { "eager": true },
+        "browser_snapshot": { "eager": true },
+        "browser_click": { "eager": true },
+        "browser_fill": { "eager": true },
+        "browser_press_key": { "eager": true },
+        "browser_wait": { "eager": true },
+        "browser_screenshot": { "eager": true },
+        "browser_evaluate": { "eager": true },
+        "browser_run_steps": { "eager": true }
+      }
+    }
+  }
+}

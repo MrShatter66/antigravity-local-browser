@@ -1,0 +1,18 @@
+{
+  "name": "local-browser",
+  "displayName": "Local Edge & Chrome Controller",
+  "version": "1.0.0",
+  "description": "控制本地 Microsoft Edge 或 Google Chrome 浏览器执行网页导航、DOM/无障碍快照定位、点击输入、拖拽滚动、截图导出、文件上传下载、批量操作及控制台/网络调试，完整复刻并增强内置浏览器能力。",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "MrShatter66",
+    "url": "https://github.com/MrShatter66"
+  },
+  "homepage": "https://github.com/MrShatter66/antigravity-local-browser",
+  "repository": "https://github.com/MrShatter66/antigravity-local-browser",
+  "suggestedPrompts": [
+    "检查本地已安装的 Edge / Chrome 浏览器状态并打开网页截图",
+    "用本地 Edge 打开 localhost:3000，检查页面交互元素与控制台报错",
+    "连接本地正在运行的 Edge / Chrome 浏览器，列出当前打开的标签页"
+  ]
+}

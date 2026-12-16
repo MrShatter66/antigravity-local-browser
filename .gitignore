@@ -1,0 +1,22 @@
+# Node dependencies & runtime artifacts
+node_modules/
+npm-debug.log*
+*.log
+*.tmp
+*.tmp.txt
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env
+.env.*
+
+# Temporary test profiles & coverage
+coverage/
+tmp/
+
+# Explicitly keep pre-built distributable installers tracked in Git
+!releases/
+!releases/**
