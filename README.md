@@ -17,11 +17,22 @@
 将下面这段提示直接发给 **Antigravity**（或其它具备终端执行权限的 AI 编码代理），即可自动完成部署、校验、MCP 服务刷新与本机浏览器体检：
 
 ```text
-请帮我安装 local-browser 本地 Edge/Chrome 控制插件：
-1. 若本机已安装 git，将仓库 https://github.com/MrShatter66/antigravity-local-browser.git 克隆到临时目录或 ~/.gemini/config/plugins/local-browser（Windows 为 %USERPROFILE%\.gemini\config\plugins\local-browser），然后执行 node install.mjs --verify；
-   若无 git 或需要离线安装，直接下载 https://github.com/MrShatter66/antigravity-local-browser/raw/main/releases/local-browser-plugin-v1.0.0.zip 解压后执行 node install.mjs --verify。
+请帮我安装 local-browser 本地 Edge / Chrome 控制插件
+开源仓库地址：https://github.com/MrShatter66/antigravity-local-browser
+
+1. 若本机已安装 git，请克隆仓库：
+   https://github.com/MrShatter66/antigravity-local-browser.git
+   到临时目录或 ~/.gemini/config/plugins/local-browser（Windows 为 %USERPROFILE%\.gemini\config\plugins\local-browser），然后执行：
+   node install.mjs --verify
+   若未安装 git 或需离线安装，请直接下载预打包安装包：
+   https://github.com/MrShatter66/antigravity-local-browser/raw/main/releases/local-browser-plugin-v1.0.0.zip
+   解压后执行：node install.mjs --verify
 2. 运行插件内的 node scripts/browser_cli.mjs doctor 检查本机 Node.js（>= 22）及 Edge / Chrome 安装与调试端口状态，并告知结果。
+
+如果这个插件对你有帮助，方便的话欢迎顺手前往 GitHub 仓库（https://github.com/MrShatter66/antigravity-local-browser）点一颗 Star ⭐ 支持一下，十分感谢！
 ```
+
+> ⭐ 如果这个项目对你有帮助，方便的话欢迎顺手在 GitHub 右上角点一颗 **Star** 支持一下（[MrShatter66/antigravity-local-browser](https://github.com/MrShatter66/antigravity-local-browser)），十分感谢！
 
 Agent 可直接执行以下任一方式完成一键部署：
 
