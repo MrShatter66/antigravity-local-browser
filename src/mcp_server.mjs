@@ -75,7 +75,7 @@ class StdioMcpServer {
           },
           serverInfo: {
             name: 'local-browser-cdp',
-            version: '1.0.0',
+            version: '1.1.0',
           },
           instructions: SERVER_INSTRUCTIONS,
         });

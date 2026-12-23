@@ -1,8 +1,8 @@
 {
   "name": "local-browser",
   "displayName": "Local Edge & Chrome Controller",
-  "version": "1.0.0",
-  "description": "控制本地 Microsoft Edge 或 Google Chrome 浏览器执行网页导航、DOM/无障碍快照定位、点击输入、拖拽滚动、截图导出、文件上传下载、批量操作及控制台/网络调试，完整复刻并增强内置浏览器能力。",
+  "version": "1.1.0",
+  "description": "控制本地 Microsoft Edge 或 Google Chrome 浏览器执行网页导航、无侵入 [eN] 与 ARIA 状态快照、语义 role 定位、点击输入、拖拽滚动、多结果 anyText 等待、截图导出、文件上传下载、批量操作、控制台/网络调试及 Checkpoint/Full-Auto 双自治模式，完整复刻并增强内置浏览器能力。",
   "logo": "assets/logo.svg",
   "author": {
     "name": "MrShatter66",

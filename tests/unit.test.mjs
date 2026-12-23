@@ -449,10 +449,13 @@ test('Release artifacts exist, match SHA256SUMS.txt, and standalone CLI/ZIP/TGZ 
   }
 
   // 2. Extract plugin ZIP and verify offline one-click install.mjs --verify --skip-refresh
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
   const tmpStage = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-zip-stage-'));
   const tmpTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-zip-target-'));
   try {
-    execFileSync('tar', ['-xf', path.join(releasesDir, 'local-browser-plugin-v1.0.0.zip'), '-C', tmpStage], { timeout: 10000 });
+    execFileSync('tar', ['-xf', path.join(releasesDir, `local-browser-plugin-v${pkg.version}.zip`), '-C', tmpStage], { timeout: 10000 });
+    assert.equal(fs.existsSync(path.join(tmpStage, 'skills', 'local-browser-doctor', 'SKILL.md')), true);
+    assert.equal(fs.existsSync(path.join(tmpStage, 'skills', 'local-browser', 'references', 'web-app-patterns.md')), true);
     const instOut = execFileSync(
       process.execPath,
       [path.join(tmpStage, 'install.mjs'), '--verify', '--skip-refresh', `--target=${tmpTarget}`],
@@ -467,16 +470,17 @@ test('Release artifacts exist, match SHA256SUMS.txt, and standalone CLI/ZIP/TGZ 
   }
 
   // 3. Verify npm .tgz tarball contents
-  const tgzList = execFileSync('tar', ['-tzf', path.join(releasesDir, 'antigravity-local-browser-1.0.0.tgz')], {
+  const tgzList = execFileSync('tar', ['-tzf', path.join(releasesDir, `${pkg.name}-${pkg.version}.tgz`)], {
     encoding: 'utf8',
     timeout: 10000,
   });
   assert.match(tgzList, /^package\/package\.json$/m);
   assert.match(tgzList, /^package\/plugin\.json$/m);
   assert.match(tgzList, /^package\/install\.mjs$/m);
+  assert.match(tgzList, /^package\/skills\/local-browser-doctor\/SKILL\.md$/m);
+  assert.match(tgzList, /^package\/skills\/local-browser\/references\/web-app-patterns\.md$/m);
 
   // All test entry points must ship in the source archive and run via npm test.
-  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
   const archiveName = `${pkg.name}-v${pkg.version}-src.tar.gz`;
   const entries = execFileSync('tar', ['-tzf', path.join(releasesDir, archiveName)], {
     encoding: 'utf8', timeout: 10000,

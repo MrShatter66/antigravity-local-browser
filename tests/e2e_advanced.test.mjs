@@ -756,3 +756,122 @@ test('E2E Advanced 3: hardened DOM edge cases, scrolled clip, >720KB JPEG guard,
     }
   }
 });
+
+test('E2E Advanced 4: ARIA state snapshots, semantic role+text targeting, and anyText multi-outcome wait', { timeout: 60000 }, async () => {
+  const ariaHtml = `<!doctype html>
+<html>
+<head><meta charset="utf-8" /><title>ARIA & Multi-Wait Fixture</title></head>
+<body>
+  <div id="decoy-label">Deploy</div>
+  <button id="deploy-btn">Deploy</button>
+  <span id="deploy-clicks">0</span>
+
+  <button id="agent-toggle" aria-pressed="true" aria-expanded="false">Flow Agent</button>
+  <div role="switch" id="custom-switch" aria-checked="true" tabindex="0">Auto Mode</div>
+  <div role="tablist">
+    <div role="tab" id="tab-a" aria-selected="true" tabindex="0">Overview</div>
+    <div role="tab" id="tab-b" aria-selected="false" tabindex="0">Templates</div>
+  </div>
+
+  <button id="start-job">Start Async Job</button>
+  <div id="job-status">idle</div>
+
+  <script>
+    let deploys = 0;
+    document.getElementById('deploy-btn').addEventListener('click', () => {
+      deploys++;
+      document.getElementById('deploy-clicks').textContent = String(deploys);
+    });
+    const toggle = document.getElementById('agent-toggle');
+    toggle.addEventListener('click', () => {
+      const next = toggle.getAttribute('aria-pressed') === 'true' ? 'false' : 'true';
+      toggle.setAttribute('aria-pressed', next);
+      toggle.setAttribute('aria-expanded', next === 'true' ? 'false' : 'true');
+    });
+    const sw = document.getElementById('custom-switch');
+    sw.addEventListener('click', () => {
+      sw.setAttribute('aria-checked', sw.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+    });
+    const tabA = document.getElementById('tab-a');
+    const tabB = document.getElementById('tab-b');
+    tabB.addEventListener('click', () => {
+      tabA.setAttribute('aria-selected', 'false');
+      tabB.setAttribute('aria-selected', 'true');
+    });
+    document.getElementById('start-job').addEventListener('click', () => {
+      document.getElementById('job-status').textContent = 'running';
+      setTimeout(() => {
+        document.getElementById('job-status').textContent = 'Render Ready';
+      }, 250);
+    });
+  </script>
+</body>
+</html>`;
+
+  const srv = await new Promise((resolve) => {
+    const s = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(ariaHtml);
+    });
+    s.listen(0, '127.0.0.1', () => resolve({ server: s, url: `http://127.0.0.1:${s.address().port}` }));
+  });
+
+  const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-aria-e2e-'));
+  const client = new McpTestClient(tmpDataDir);
+  try {
+    await client.request('initialize', { protocolVersion: '2025-03-26' });
+    await client.callTool('browser_launch', {
+      browser: 'edge',
+      mode: 'managed',
+      headless: true,
+      extraArgs: EDGE_TEST_ARGS,
+      profileName: 'aria-e2e',
+    });
+
+    const nav = await client.callTool('browser_navigate', {
+      url: srv.url,
+      waitUntil: 'load',
+      includeSnapshot: true,
+    });
+    const snap = nav.parsed.snapshot;
+    assert.match(snap, /Flow Agent.*pressed=true.*expanded=false/);
+    assert.match(snap, /Auto Mode.*checked=true/);
+    assert.match(snap, /Overview.*selected=true/);
+    assert.match(snap, /Templates.*selected=false/);
+
+    // Semantic role+text targets <button>Deploy</button> even though <div>Deploy</div> precedes it
+    await client.callTool('browser_click', { role: 'button', text: 'Deploy' });
+    const deployClicks = await client.callTool('browser_evaluate', {
+      expression: `document.getElementById('deploy-clicks').textContent`,
+    });
+    assert.equal(deployClicks.parsed.value, '1');
+
+    // Toggle ARIA controls via semantic role+text and verify updated ARIA states in snapshot
+    await client.callTool('browser_click', { role: 'button', text: 'Flow Agent' });
+    await client.callTool('browser_click', { role: 'switch', text: 'Auto Mode' });
+    await client.callTool('browser_click', { role: 'tab', text: 'Templates' });
+    const afterSnap = await client.callTool('browser_snapshot', { mode: 'interactive' });
+    assert.match(afterSnap.text, /Flow Agent.*pressed=false.*expanded=true/);
+    assert.match(afterSnap.text, /Auto Mode.*checked=false/);
+    assert.match(afterSnap.text, /Templates.*selected=true/);
+
+    // Multi-outcome async wait via anyText
+    await client.callTool('browser_click', { role: 'button', text: 'Start Async Job' });
+    const waited = await client.callTool('browser_wait', {
+      anyText: ['Generation Failed', 'Render Ready', 'Policy Blocked'],
+      timeoutMs: 5000,
+    });
+    assert.equal(waited.parsed.waited, true);
+    assert.equal(waited.parsed.condition, 'anyText');
+    assert.equal(waited.parsed.matchedText, 'Render Ready');
+    assert.equal(waited.parsed.matchedIndex, 1);
+  } finally {
+    try {
+      await client.callTool('browser_close', { closeBrowser: true });
+    } finally {
+      client.close();
+      srv.server.close();
+      await safeRmDir(tmpDataDir);
+    }
+  }
+});

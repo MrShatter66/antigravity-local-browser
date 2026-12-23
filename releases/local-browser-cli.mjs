@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// antigravity-local-browser v1.0.0 — Standalone zero-dependency CLI & MCP stdio server
+// antigravity-local-browser v1.1.0 — Standalone zero-dependency CLI & MCP stdio server
 if (process.argv.includes("--mcp")) {
   console.log = (...args) => console.error(...args);
 }
@@ -817,6 +817,30 @@ const INTERACTIVE_ROLES = new Set([
   'tab', 'option', 'searchbox', 'slider', 'spinbutton', 'treeitem'
 ]);
 
+function getImplicitRole(el) {
+  const explicit = (el.getAttribute && el.getAttribute('role') || '').trim().toLowerCase();
+  if (explicit) return explicit;
+  const tag = (el.tagName || '').toLowerCase();
+  if (tag === 'button') return 'button';
+  if (tag === 'a' && el.hasAttribute('href')) return 'link';
+  if (tag === 'textarea') return 'textbox';
+  if (tag === 'select') return 'combobox';
+  if (tag === 'option') return 'option';
+  if (/^h[1-6]$/.test(tag)) return 'heading';
+  if (tag === 'input') {
+    const t = (el.getAttribute('type') || 'text').toLowerCase();
+    if (t === 'button' || t === 'submit' || t === 'reset') return 'button';
+    if (t === 'checkbox') return 'checkbox';
+    if (t === 'radio') return 'radio';
+    if (t === 'search') return 'searchbox';
+    if (t === 'range') return 'slider';
+    if (t === 'number') return 'spinbutton';
+    return 'textbox';
+  }
+  if (el.isContentEditable) return 'textbox';
+  return '';
+}
+
 function isInteractiveElement(el) {
   if (!el || el.nodeType !== 1) return false;
   const tag = el.tagName.toLowerCase();
@@ -989,12 +1013,14 @@ function findElementByLocator(locator) {
     return matches[nth] || null;
   }
 
-  if (locator.text) {
-    const needle = String(locator.text).trim();
+  if (locator.role || locator.text) {
+    const wantRole = locator.role ? String(locator.role).trim().toLowerCase() : '';
+    const needle = locator.text ? String(locator.text).trim() : '';
     const needleLower = needle.toLowerCase();
     const exact = Boolean(locator.exact);
     const all = collectAllElements(document.documentElement, [], true).filter(isElementVisible);
     const matchesText = (el) => {
+      if (!needle) return true;
       const candidates = [
         (el.innerText || '').trim(),
         getAccessibleLabel(el),
@@ -1005,6 +1031,11 @@ function findElementByLocator(locator) {
         return c.toLowerCase().includes(needleLower);
       });
     };
+
+    if (wantRole) {
+      const roleMatches = all.filter((el) => getImplicitRole(el) === wantRole && matchesText(el));
+      return roleMatches[nth] || null;
+    }
 
     const interactiveMatches = all.filter((el) => isInteractiveElement(el) && matchesText(el));
     if (interactiveMatches[nth]) return interactiveMatches[nth];
@@ -1106,6 +1137,11 @@ function buildSnapshotExpression({
       const type = tag === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : '';
       const label = compactText(getAccessibleLabel(el), 90);
       const text = compactText(el.innerText || (tag === 'input' && (type === 'button' || type === 'submit') ? el.value : '') || '', 90);
+      const ariaPressed = el.getAttribute('aria-pressed');
+      const ariaExpanded = el.getAttribute('aria-expanded');
+      const ariaSelected = el.getAttribute('aria-selected');
+      const ariaChecked = el.getAttribute('aria-checked');
+      const ariaCurrent = el.getAttribute('aria-current');
       const item = {
         ref,
         tag,
@@ -1115,6 +1151,11 @@ function buildSnapshotExpression({
         ...(text ? { text } : {}),
         ...(tag === 'a' && el.getAttribute('href') ? { href: compactText(el.getAttribute('href'), 120) } : {}),
         ...(el.disabled || el.getAttribute('aria-disabled') === 'true' ? { disabled: true } : {}),
+        ...(ariaPressed !== null ? { pressed: ariaPressed } : {}),
+        ...(ariaExpanded !== null ? { expanded: ariaExpanded } : {}),
+        ...(ariaSelected !== null ? { selected: ariaSelected } : {}),
+        ...(ariaChecked !== null ? { ariaChecked } : {}),
+        ...(ariaCurrent && ariaCurrent !== 'false' ? { current: ariaCurrent } : {}),
         ...(el.ownerDocument !== document ? { inIframe: true } : {}),
         ...(el.getRootNode && el.getRootNode().nodeType === 11 && el.getRootNode().host ? { inShadowDom: true } : {}),
         rect,
@@ -1191,6 +1232,11 @@ function buildSnapshotExpression({
       if (it.placeholder) attrs.push('placeholder=' + JSON.stringify(it.placeholder));
       if (typeof it.value === 'string' && it.value.length > 0) attrs.push('value=' + JSON.stringify(it.value));
       if (typeof it.checked === 'boolean') attrs.push('checked=' + it.checked);
+      else if (it.ariaChecked !== undefined) attrs.push('checked=' + it.ariaChecked);
+      if (it.pressed !== undefined) attrs.push('pressed=' + it.pressed);
+      if (it.expanded !== undefined) attrs.push('expanded=' + it.expanded);
+      if (it.selected !== undefined) attrs.push('selected=' + it.selected);
+      if (it.current !== undefined) attrs.push('current=' + it.current);
       if (it.disabled) attrs.push('disabled');
       if (it.href) attrs.push('href=' + JSON.stringify(it.href));
       if (it.options) attrs.push('options=[' + it.options.map((o) => (o.selected ? '*' : '') + o.value + ':' + o.label).join(', ') + ']');
@@ -1275,7 +1321,7 @@ function buildPrepareInputExpression(locator = {}, { clear = true } = {}) {
   return `(() => {
     ${SHARED_HELPERS}
     const locator = ${locJson};
-    const el = (locator.ref || locator.selector || locator.text || locator.xpath)
+    const el = (locator.ref || locator.selector || locator.role || locator.text || locator.xpath)
       ? findElementByLocator(locator)
       : document.activeElement;
     if (!el || el === document.body) {
@@ -1327,7 +1373,7 @@ function buildVerifyOrSetInputExpression(locator = {}, value = '') {
     ${SHARED_HELPERS}
     const locator = ${locJson};
     const expected = ${valJson};
-    const el = (locator.ref || locator.selector || locator.text || locator.xpath)
+    const el = (locator.ref || locator.selector || locator.role || locator.text || locator.xpath)
       ? findElementByLocator(locator)
       : document.activeElement;
     if (!el) return { ok: false };
@@ -1403,7 +1449,7 @@ function buildScrollExpression(locator = null, { direction = 'down', amount = 60
     ${SHARED_HELPERS}
     const locator = ${locJson};
     const opts = ${optsJson};
-    const target = locator && (locator.ref || locator.selector || locator.text || locator.xpath)
+    const target = locator && (locator.ref || locator.selector || locator.role || locator.text || locator.xpath)
       ? findElementByLocator(locator)
       : null;
 
@@ -2553,6 +2599,7 @@ class BrowserManager {
     const expr = buildResolveTargetExpression({
       ref: opts.ref,
       selector: opts.selector,
+      role: opts.role,
       text: opts.text,
       exact: opts.exact,
       nth: opts.nth,
@@ -2674,6 +2721,7 @@ class BrowserManager {
     const locator = {
       ref: opts.ref,
       selector: opts.selector,
+      role: opts.role,
       text: opts.labelText,
       exact: opts.exact,
       nth: opts.nth,
@@ -2813,7 +2861,7 @@ class BrowserManager {
     await this.ensureConnected();
     const res = await this._evalRaw(
       buildSelectExpression(
-        { ref: opts.ref, selector: opts.selector, text: opts.text, exact: opts.exact, nth: opts.nth, xpath: opts.xpath },
+        { ref: opts.ref, selector: opts.selector, role: opts.role, text: opts.text, exact: opts.exact, nth: opts.nth, xpath: opts.xpath },
         { values: opts.values, labels: opts.labels, indices: opts.indices }
       )
     );
@@ -2828,7 +2876,7 @@ class BrowserManager {
     await this.ensureConnected();
     const direction = opts.direction || 'down';
     const amount = Number(opts.amount) || 600;
-    const hasLocator = Boolean(opts.ref || opts.selector || opts.text || opts.xpath);
+    const hasLocator = Boolean(opts.ref || opts.selector || opts.role || opts.text || opts.xpath);
 
     if (opts.useWheel && !hasLocator && ['up', 'down', 'left', 'right'].includes(direction)) {
       const dx = direction === 'left' ? -amount : direction === 'right' ? amount : 0;
@@ -2847,7 +2895,7 @@ class BrowserManager {
 
     const res = await this._evalRaw(
       buildScrollExpression(
-        hasLocator ? { ref: opts.ref, selector: opts.selector, text: opts.text, nth: opts.nth, xpath: opts.xpath } : null,
+        hasLocator ? { ref: opts.ref, selector: opts.selector, role: opts.role, text: opts.text, nth: opts.nth, xpath: opts.xpath } : null,
         { direction, amount }
       )
     );
@@ -2936,6 +2984,24 @@ class BrowserManager {
         if (res?.value && String(res.value).includes(opts.urlContains)) {
           return { waited: true, condition: 'urlContains', url: res.value };
         }
+      } else if (Array.isArray(opts.anyText) && opts.anyText.length > 0) {
+        const needles = JSON.stringify(opts.anyText.map((s) => String(s)));
+        const res = await this._evalRaw(`(() => {
+          const body = document.body?.innerText || '';
+          const list = ${needles};
+          for (let i = 0; i < list.length; i++) {
+            if (list[i] && body.includes(list[i])) return { idx: i, text: list[i] };
+          }
+          return null;
+        })()`).catch(() => null);
+        if (res?.value) {
+          return {
+            waited: true,
+            condition: 'anyText',
+            matchedText: res.value.text,
+            matchedIndex: res.value.idx,
+          };
+        }
       } else if (opts.text) {
         const needle = JSON.stringify(String(opts.text));
         const res = await this._evalRaw(`(document.body?.innerText || '').includes(${needle})`).catch(() => null);
@@ -3000,10 +3066,11 @@ class BrowserManager {
       ...(format !== 'png' ? { quality: Number(opts.quality) || 82 } : {}),
     };
 
-    if (opts.ref || opts.selector || opts.text || opts.xpath) {
+    if (opts.ref || opts.selector || opts.role || opts.text || opts.xpath) {
       const target = await this._resolveClickCoordinates({
         ref: opts.ref,
         selector: opts.selector,
+        role: opts.role,
         text: opts.text,
         xpath: opts.xpath,
         jsClick: false,
@@ -3758,6 +3825,7 @@ const TOOL_DEFINITIONS = [
       properties: {
         ref: { type: 'string', description: 'Element ref ID from browser_snapshot (e.g. "e3").' },
         selector: { type: 'string', description: 'CSS selector (supports ">>>" for Shadow DOM / iframe piercing).' },
+        role: { type: 'string', description: 'ARIA or implicit HTML role filter (e.g. "button", "tab", "switch", "link", "menuitem"). Often combined with text.' },
         text: { type: 'string', description: 'Visible text, aria-label, or placeholder match.' },
         exact: { type: 'boolean', description: 'Exact text match when using text locator.' },
         nth: { type: 'integer', description: '0-based match index when multiple elements match.' },
@@ -3787,6 +3855,7 @@ const TOOL_DEFINITIONS = [
         value: { type: 'string', description: 'Text value to type/insert.' },
         ref: { type: 'string', description: 'Element ref ID from browser_snapshot.' },
         selector: { type: 'string', description: 'CSS selector for the input.' },
+        role: { type: 'string', description: 'ARIA or implicit HTML role filter (e.g. "textbox", "searchbox").' },
         labelText: { type: 'string', description: 'Label, aria-label, or placeholder text to locate the input.' },
         exact: { type: 'boolean', description: 'Exact match for labelText.' },
         nth: { type: 'integer', description: '0-based match index.' },
@@ -3823,6 +3892,7 @@ const TOOL_DEFINITIONS = [
       properties: {
         ref: { type: 'string' },
         selector: { type: 'string' },
+        role: { type: 'string' },
         text: { type: 'string' },
         exact: { type: 'boolean' },
         nth: { type: 'integer' },
@@ -3842,6 +3912,7 @@ const TOOL_DEFINITIONS = [
       properties: {
         ref: { type: 'string' },
         selector: { type: 'string' },
+        role: { type: 'string' },
         text: { type: 'string' },
         exact: { type: 'boolean' },
         nth: { type: 'integer' },
@@ -3866,6 +3937,7 @@ const TOOL_DEFINITIONS = [
         amount: { type: 'integer', description: 'Pixels to scroll for up/down/left/right (default 600).' },
         ref: { type: 'string', description: 'Optional scrollable container ref (or element ref for into_view).' },
         selector: { type: 'string' },
+        role: { type: 'string' },
         text: { type: 'string' },
         nth: { type: 'integer' },
         xpath: { type: 'string' },
@@ -3911,6 +3983,11 @@ const TOOL_DEFINITIONS = [
           description: 'Target element/text state (default "visible").',
         },
         text: { type: 'string', description: 'Text substring to wait for on the page.' },
+        anyText: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Wait until ANY of these substrings appears on the page (returns matchedText and matchedIndex; ideal for racing completion vs error banners).',
+        },
         urlContains: { type: 'string', description: 'URL substring to wait for.' },
         networkIdle: { type: 'boolean', description: 'Wait until no network requests are in-flight for 500ms.' },
         predicateJs: { type: 'string', description: 'Zero-arg JS function string returning truthy when ready, e.g. "() => window.ready === true".' },
@@ -3932,6 +4009,7 @@ const TOOL_DEFINITIONS = [
         quality: { type: 'integer', description: 'Compression quality 1-100 for jpeg/webp.' },
         ref: { type: 'string', description: 'Capture only this element ref.' },
         selector: { type: 'string', description: 'Capture only this CSS selector.' },
+        role: { type: 'string', description: 'Optional ARIA/HTML role filter.' },
         text: { type: 'string' },
         xpath: { type: 'string' },
         savePath: { type: 'string', description: 'Optional destination file path.' },
@@ -4201,7 +4279,7 @@ function formatMcpToolResult(rawResult) {
 }
 
 // ===== Unified MCP / CLI Entrypoint =====
-const BUNDLE_VERSION = "1.0.0";
+const BUNDLE_VERSION = "1.1.0";
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const SERVER_INSTRUCTIONS = `Controls the user's local Microsoft Edge or Google Chrome browser via native Chrome DevTools Protocol (CDP) with full feature parity to Antigravity's built-in browser.`;
 

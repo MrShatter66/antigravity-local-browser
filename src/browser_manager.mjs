@@ -1111,6 +1111,7 @@ export class BrowserManager {
     const expr = buildResolveTargetExpression({
       ref: opts.ref,
       selector: opts.selector,
+      role: opts.role,
       text: opts.text,
       exact: opts.exact,
       nth: opts.nth,
@@ -1232,6 +1233,7 @@ export class BrowserManager {
     const locator = {
       ref: opts.ref,
       selector: opts.selector,
+      role: opts.role,
       text: opts.labelText,
       exact: opts.exact,
       nth: opts.nth,
@@ -1371,7 +1373,7 @@ export class BrowserManager {
     await this.ensureConnected();
     const res = await this._evalRaw(
       buildSelectExpression(
-        { ref: opts.ref, selector: opts.selector, text: opts.text, exact: opts.exact, nth: opts.nth, xpath: opts.xpath },
+        { ref: opts.ref, selector: opts.selector, role: opts.role, text: opts.text, exact: opts.exact, nth: opts.nth, xpath: opts.xpath },
         { values: opts.values, labels: opts.labels, indices: opts.indices }
       )
     );
@@ -1386,7 +1388,7 @@ export class BrowserManager {
     await this.ensureConnected();
     const direction = opts.direction || 'down';
     const amount = Number(opts.amount) || 600;
-    const hasLocator = Boolean(opts.ref || opts.selector || opts.text || opts.xpath);
+    const hasLocator = Boolean(opts.ref || opts.selector || opts.role || opts.text || opts.xpath);
 
     if (opts.useWheel && !hasLocator && ['up', 'down', 'left', 'right'].includes(direction)) {
       const dx = direction === 'left' ? -amount : direction === 'right' ? amount : 0;
@@ -1405,7 +1407,7 @@ export class BrowserManager {
 
     const res = await this._evalRaw(
       buildScrollExpression(
-        hasLocator ? { ref: opts.ref, selector: opts.selector, text: opts.text, nth: opts.nth, xpath: opts.xpath } : null,
+        hasLocator ? { ref: opts.ref, selector: opts.selector, role: opts.role, text: opts.text, nth: opts.nth, xpath: opts.xpath } : null,
         { direction, amount }
       )
     );
@@ -1494,6 +1496,24 @@ export class BrowserManager {
         if (res?.value && String(res.value).includes(opts.urlContains)) {
           return { waited: true, condition: 'urlContains', url: res.value };
         }
+      } else if (Array.isArray(opts.anyText) && opts.anyText.length > 0) {
+        const needles = JSON.stringify(opts.anyText.map((s) => String(s)));
+        const res = await this._evalRaw(`(() => {
+          const body = document.body?.innerText || '';
+          const list = ${needles};
+          for (let i = 0; i < list.length; i++) {
+            if (list[i] && body.includes(list[i])) return { idx: i, text: list[i] };
+          }
+          return null;
+        })()`).catch(() => null);
+        if (res?.value) {
+          return {
+            waited: true,
+            condition: 'anyText',
+            matchedText: res.value.text,
+            matchedIndex: res.value.idx,
+          };
+        }
       } else if (opts.text) {
         const needle = JSON.stringify(String(opts.text));
         const res = await this._evalRaw(`(document.body?.innerText || '').includes(${needle})`).catch(() => null);
@@ -1558,10 +1578,11 @@ export class BrowserManager {
       ...(format !== 'png' ? { quality: Number(opts.quality) || 82 } : {}),
     };
 
-    if (opts.ref || opts.selector || opts.text || opts.xpath) {
+    if (opts.ref || opts.selector || opts.role || opts.text || opts.xpath) {
       const target = await this._resolveClickCoordinates({
         ref: opts.ref,
         selector: opts.selector,
+        role: opts.role,
         text: opts.text,
         xpath: opts.xpath,
         jsClick: false,
