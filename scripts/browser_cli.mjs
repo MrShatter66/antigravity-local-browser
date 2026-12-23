@@ -2,7 +2,7 @@
 import { BrowserManager } from '../src/browser_manager.mjs';
 import { TOOL_DEFINITIONS, dispatchTool } from '../src/tool_schemas.mjs';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 function parseArgs(argv) {
   let dataDir = null;

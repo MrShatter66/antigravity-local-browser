@@ -111,6 +111,30 @@ const INTERACTIVE_ROLES = new Set([
   'tab', 'option', 'searchbox', 'slider', 'spinbutton', 'treeitem'
 ]);
 
+function getImplicitRole(el) {
+  const explicit = (el.getAttribute && el.getAttribute('role') || '').trim().toLowerCase();
+  if (explicit) return explicit;
+  const tag = (el.tagName || '').toLowerCase();
+  if (tag === 'button') return 'button';
+  if (tag === 'a' && el.hasAttribute('href')) return 'link';
+  if (tag === 'textarea') return 'textbox';
+  if (tag === 'select') return 'combobox';
+  if (tag === 'option') return 'option';
+  if (/^h[1-6]$/.test(tag)) return 'heading';
+  if (tag === 'input') {
+    const t = (el.getAttribute('type') || 'text').toLowerCase();
+    if (t === 'button' || t === 'submit' || t === 'reset') return 'button';
+    if (t === 'checkbox') return 'checkbox';
+    if (t === 'radio') return 'radio';
+    if (t === 'search') return 'searchbox';
+    if (t === 'range') return 'slider';
+    if (t === 'number') return 'spinbutton';
+    return 'textbox';
+  }
+  if (el.isContentEditable) return 'textbox';
+  return '';
+}
+
 function isInteractiveElement(el) {
   if (!el || el.nodeType !== 1) return false;
   const tag = el.tagName.toLowerCase();
@@ -283,12 +307,14 @@ function findElementByLocator(locator) {
     return matches[nth] || null;
   }
 
-  if (locator.text) {
-    const needle = String(locator.text).trim();
+  if (locator.role || locator.text) {
+    const wantRole = locator.role ? String(locator.role).trim().toLowerCase() : '';
+    const needle = locator.text ? String(locator.text).trim() : '';
     const needleLower = needle.toLowerCase();
     const exact = Boolean(locator.exact);
     const all = collectAllElements(document.documentElement, [], true).filter(isElementVisible);
     const matchesText = (el) => {
+      if (!needle) return true;
       const candidates = [
         (el.innerText || '').trim(),
         getAccessibleLabel(el),
@@ -299,6 +325,11 @@ function findElementByLocator(locator) {
         return c.toLowerCase().includes(needleLower);
       });
     };
+
+    if (wantRole) {
+      const roleMatches = all.filter((el) => getImplicitRole(el) === wantRole && matchesText(el));
+      return roleMatches[nth] || null;
+    }
 
     const interactiveMatches = all.filter((el) => isInteractiveElement(el) && matchesText(el));
     if (interactiveMatches[nth]) return interactiveMatches[nth];
@@ -400,6 +431,11 @@ export function buildSnapshotExpression({
       const type = tag === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : '';
       const label = compactText(getAccessibleLabel(el), 90);
       const text = compactText(el.innerText || (tag === 'input' && (type === 'button' || type === 'submit') ? el.value : '') || '', 90);
+      const ariaPressed = el.getAttribute('aria-pressed');
+      const ariaExpanded = el.getAttribute('aria-expanded');
+      const ariaSelected = el.getAttribute('aria-selected');
+      const ariaChecked = el.getAttribute('aria-checked');
+      const ariaCurrent = el.getAttribute('aria-current');
       const item = {
         ref,
         tag,
@@ -409,6 +445,11 @@ export function buildSnapshotExpression({
         ...(text ? { text } : {}),
         ...(tag === 'a' && el.getAttribute('href') ? { href: compactText(el.getAttribute('href'), 120) } : {}),
         ...(el.disabled || el.getAttribute('aria-disabled') === 'true' ? { disabled: true } : {}),
+        ...(ariaPressed !== null ? { pressed: ariaPressed } : {}),
+        ...(ariaExpanded !== null ? { expanded: ariaExpanded } : {}),
+        ...(ariaSelected !== null ? { selected: ariaSelected } : {}),
+        ...(ariaChecked !== null ? { ariaChecked } : {}),
+        ...(ariaCurrent && ariaCurrent !== 'false' ? { current: ariaCurrent } : {}),
         ...(el.ownerDocument !== document ? { inIframe: true } : {}),
         ...(el.getRootNode && el.getRootNode().nodeType === 11 && el.getRootNode().host ? { inShadowDom: true } : {}),
         rect,
@@ -485,6 +526,11 @@ export function buildSnapshotExpression({
       if (it.placeholder) attrs.push('placeholder=' + JSON.stringify(it.placeholder));
       if (typeof it.value === 'string' && it.value.length > 0) attrs.push('value=' + JSON.stringify(it.value));
       if (typeof it.checked === 'boolean') attrs.push('checked=' + it.checked);
+      else if (it.ariaChecked !== undefined) attrs.push('checked=' + it.ariaChecked);
+      if (it.pressed !== undefined) attrs.push('pressed=' + it.pressed);
+      if (it.expanded !== undefined) attrs.push('expanded=' + it.expanded);
+      if (it.selected !== undefined) attrs.push('selected=' + it.selected);
+      if (it.current !== undefined) attrs.push('current=' + it.current);
       if (it.disabled) attrs.push('disabled');
       if (it.href) attrs.push('href=' + JSON.stringify(it.href));
       if (it.options) attrs.push('options=[' + it.options.map((o) => (o.selected ? '*' : '') + o.value + ':' + o.label).join(', ') + ']');
@@ -569,7 +615,7 @@ export function buildPrepareInputExpression(locator = {}, { clear = true } = {})
   return `(() => {
     ${SHARED_HELPERS}
     const locator = ${locJson};
-    const el = (locator.ref || locator.selector || locator.text || locator.xpath)
+    const el = (locator.ref || locator.selector || locator.role || locator.text || locator.xpath)
       ? findElementByLocator(locator)
       : document.activeElement;
     if (!el || el === document.body) {
@@ -621,7 +667,7 @@ export function buildVerifyOrSetInputExpression(locator = {}, value = '') {
     ${SHARED_HELPERS}
     const locator = ${locJson};
     const expected = ${valJson};
-    const el = (locator.ref || locator.selector || locator.text || locator.xpath)
+    const el = (locator.ref || locator.selector || locator.role || locator.text || locator.xpath)
       ? findElementByLocator(locator)
       : document.activeElement;
     if (!el) return { ok: false };
@@ -697,7 +743,7 @@ export function buildScrollExpression(locator = null, { direction = 'down', amou
     ${SHARED_HELPERS}
     const locator = ${locJson};
     const opts = ${optsJson};
-    const target = locator && (locator.ref || locator.selector || locator.text || locator.xpath)
+    const target = locator && (locator.ref || locator.selector || locator.role || locator.text || locator.xpath)
       ? findElementByLocator(locator)
       : null;
 

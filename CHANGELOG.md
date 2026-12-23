@@ -2,6 +2,22 @@
 
 All notable changes to `antigravity-local-browser` (`local-browser`) will be documented in this file.
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- **ARIA State Snapshots & Semantic `role` Targeting** (`src/dom_injected.mjs`, `src/browser_manager.mjs`, `src/tool_schemas.mjs`):
+  - `browser_snapshot` now reports live ARIA states (`pressed`, `expanded`, `selected`, `checked`, `current`) on interactive controls (toggles, tabs, switches, accordions) without mutating page DOM attributes.
+  - Added `role` semantic locator support (`button`, `tab`, `switch`, `link`, `textbox`, `combobox`, `menuitem`, etc., resolving both explicit `[role]` and implicit HTML tag roles) across `browser_click`, `browser_fill`, `browser_select`, `browser_hover`, `browser_scroll`, and `browser_screenshot`.
+- **Multi-Outcome Async Waiting (`anyText`)**:
+  - `browser_wait` now accepts `anyText: string[]` to race multiple completion/error signals simultaneously and immediately return `{ waited: true, condition: "anyText", matchedText, matchedIndex }`.
+- **Fast-Path Auth Check & Checkpoint / Full-Auto Autonomy Modes (`rules/AGENTS.md`)**:
+  - Added Fast-Path Authentication Check combining current-tab, DOM/ARIA snapshot, URL, and `browser_diagnostics` network `200` signals to skip redundant login pauses.
+  - Added Checkpoint Mode (default confirmation before irreversible, external-publish, destructive, or paid-credit actions) and Full-Auto Mode (auto-enabled from user prompt cues while enforcing hard safety boundaries for login/2FA, CAPTCHA, and payment).
+- **Progressive References & Manual-Only Health Check Skill**:
+  - Added progressive-disclosure reference guide `skills/local-browser/references/web-app-patterns.md`.
+  - Added strictly read-only manual diagnostic skill `skills/local-browser-doctor/SKILL.md` (`disable-model-invocation: true`, triggered via `/local-browser-doctor`).
+  - Documented official Antigravity CLI installation (`agy plugin install https://github.com/MrShatter66/antigravity-local-browser`) in `README.md`.
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

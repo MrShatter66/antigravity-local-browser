@@ -1,4 +1,4 @@
-df9d58b8f4643b6b490c72622215aca2d9f0723bb8d0cb966c901c841dfa1568  antigravity-local-browser-1.0.0.tgz
-ffc9026c48ae876727b77998258cac3e6e7067cf29b40cd809685577f5a8a15d  antigravity-local-browser-v1.0.0-src.tar.gz
-2fd94d25a1baa6bbc0c771e0569ab308cf44d2f1fc9272292f8fbd02e354b186  local-browser-cli.mjs
-7e21906d3ed542e1513e8b659a257860b18cc345044374ec95d0c6e3a351f979  local-browser-plugin-v1.0.0.zip
+c2402400b3b053eeb032dd1362ae68a930e323115095ca3156de9e960077e4c7  antigravity-local-browser-1.1.0.tgz
+e9ea77015fb7603d6c04674133411ef25ceab3c3ae65b96fa8c21c491776bbb7  antigravity-local-browser-v1.1.0-src.tar.gz
+939d63bbcdb2033bd74abae96ee9408fd9fb91371d40cd5830365b9172c63a1d  local-browser-cli.mjs
+51633171d9048fc5d8066ce83f56405cff07ddcdf85e8539c1f8a40493cda084  local-browser-plugin-v1.1.0.zip

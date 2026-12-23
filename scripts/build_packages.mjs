@@ -39,6 +39,8 @@ const PLUGIN_BUNDLE_PATHS = [
   'assets/logo.svg',
   'rules/AGENTS.md',
   'skills/local-browser/SKILL.md',
+  'skills/local-browser/references/web-app-patterns.md',
+  'skills/local-browser-doctor/SKILL.md',
   'src/browser_finder.mjs',
   'src/key_definitions.mjs',
   'src/cdp_client.mjs',

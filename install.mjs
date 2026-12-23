@@ -8,7 +8,7 @@ import { detectBrowsers } from './src/browser_finder.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const DEFAULT_TARGET = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'local-browser');
 
 const BUNDLE_ITEMS = [
